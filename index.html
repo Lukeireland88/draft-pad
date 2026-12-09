@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A simple draft editor for polishing emails and messages with Microsoft Edge Writing Assistance.">
+<meta name="theme-color" content="#eef2f8">
+<title>Draft Pad</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #eef2f8;
+    --surface: #fff;
+    --tint: #f4f6fb;
+    --ink: #17233b;
+    --muted: #50617c;
+    --line: #cbd5e4;
+    --accent: #2848b7;
+    --button: #2748b8;
+    --button-hover: #203a94;
+    --shadow: #25365919;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #101623;
+      --surface: #181f2e;
+      --tint: #202a3d;
+      --ink: #edf2ff;
+      --muted: #b7c4dc;
+      --line: #43516b;
+      --accent: #afbeff;
+      --button: #3656ca;
+      --button-hover: #2d48ab;
+      --shadow: #0004;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 1rem/1.5 system-ui, sans-serif;
+  }
+  .shell { width: min(100% - 2rem, 64rem); margin-inline: auto; }
+  main { padding-block: clamp(1.5rem, 4vw, 3rem); }
+  h1, p { margin: 0; }
+  h1 { font-size: clamp(2.25rem, 6vw, 3.65rem); line-height: 1.05; letter-spacing: -.055em; }
+  .intro { margin-block: .65rem 1.5rem; color: var(--muted); }
+  .editor {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    box-shadow: 0 12px 32px var(--shadow);
+  }
+  .toolbar, .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .65rem 1rem;
+    padding: .8rem clamp(.85rem, 3vw, 1.25rem);
+  }
+  label { font-weight: 700; }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  button {
+    min-height: 2.75rem;
+    border: 1px solid var(--line);
+    border-radius: .55rem;
+    background: var(--surface);
+    color: var(--ink);
+    padding: .45rem .8rem;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  button:hover:enabled { background: var(--tint); }
+  button:disabled { opacity: .55; cursor: default; }
+  .primary { color: #fff; border-color: transparent; background: var(--button); }
+  .primary:hover:enabled { background: var(--button-hover); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  textarea {
+    display: block;
+    width: calc(100% - 2rem);
+    margin-inline: 1rem;
+    min-height: clamp(16rem, 47vh, 35rem);
+    padding: clamp(.85rem, 3vw, 1.35rem);
+    resize: vertical;
+    border: 1px solid var(--line);
+    border-radius: .6rem;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    line-height: 1.7;
+  }
+  textarea::placeholder { color: var(--muted); }
+  .footer { justify-content: flex-start; min-height: 3rem; color: var(--muted); font-size: .875rem; }
+  #counts { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+  .help { margin-top: 1.25rem; color: var(--muted); font-size: .925rem; }
+  summary { width: fit-content; cursor: pointer; color: var(--accent); font-weight: 650; }
+  .help p { margin-top: .5rem; }
+  kbd { font: inherit; font-weight: 650; }
+</style>
+</head>
+<body>
+<main class="shell">
+  <h1>Draft Pad</h1>
+  <p class="intro" id="instructions">Paste your draft, select the text you want to improve, then right-click and choose <strong>Rewrite with Copilot</strong> in Microsoft Edge.</p>
+
+  <section class="editor" aria-label="Draft editor">
+    <div class="toolbar">
+      <label for="draft">Your draft</label>
+      <div class="actions">
+        <button id="select" type="button" disabled>Select all</button>
+        <button id="clear" type="button" disabled>Clear</button>
+        <button id="copy" class="primary" type="button" disabled>Copy draft</button>
+      </div>
+    </div>
+    <textarea id="draft" aria-describedby="instructions" placeholder="Paste or type your draft here…" spellcheck="true" autocomplete="off"></textarea>
+    <div class="footer">
+      <span id="status" role="status"></span>
+      <span id="counts">0 words · 0 characters</span>
+    </div>
+  </section>
+
+  <details class="help">
+    <summary>Can’t see Rewrite with Copilot?</summary>
+    <p>In Microsoft Edge, select a passage longer than five words and try <kbd>Alt</kbd> + <kbd>I</kbd>. If the option is missing, search Edge Settings for <strong>Writing assistance</strong>.</p>
+  </details>
+</main>
+<script>
+  const draft = document.getElementById('draft');
+  const select = document.getElementById('select');
+  const clear = document.getElementById('clear');
+  const copy = document.getElementById('copy');
+  const counts = document.getElementById('counts');
+  const status = document.getElementById('status');
+
+  function updateEditor() {
+    const value = draft.value;
+    const trimmed = value.trim();
+    const words = trimmed ? trimmed.split(/\s+/u).length : 0;
+    const characters = Array.from(value).length;
+    counts.textContent = [
+      words.toLocaleString() + (words === 1 ? ' word' : ' words'),
+      characters.toLocaleString() + (characters === 1 ? ' character' : ' characters')
+    ].join(' · ');
+    select.disabled = clear.disabled = copy.disabled = value.length === 0;
+    status.textContent = '';
+  }
+
+  function selectDraft() {
+    draft.focus();
+    draft.select();
+  }
+
+  draft.addEventListener('input', updateEditor);
+  // Refresh when focus returns from a browser writing tool.
+  draft.addEventListener('focus', updateEditor);
+  select.addEventListener('click', selectDraft);
+
+  clear.addEventListener('click', () => {
+    if (!window.confirm('Clear this draft?')) return;
+    draft.value = '';
+    updateEditor();
+    draft.focus();
+    status.textContent = 'Draft cleared.';
+  });
+
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(draft.value);
+      status.textContent = 'Draft copied.';
+    } catch {
+      selectDraft();
+      status.textContent = 'Draft selected. Press Ctrl+C to copy.';
+    }
+  });
+
+  updateEditor();
+</script>
+</body>
+</html>
